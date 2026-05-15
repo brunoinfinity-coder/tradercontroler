@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Controle de Disciplina Trader</title>
+    <link rel="stylesheet" href="src/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Painel pessoal de processo</p>
+          <h1>Controle de Disciplina Trader</h1>
+        </div>
+        <div class="topbar-status">
+          <span id="headerPhase" class="status-pill">Fase 1</span>
+          <span id="storageStatus" class="storage-status">Dados locais</span>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="Navegação principal">
+        <button class="tab-button active" type="button" data-view="dashboard">Dashboard</button>
+        <button class="tab-button" type="button" data-view="registro">Registro diário</button>
+        <button class="tab-button" type="button" data-view="historico">Histórico</button>
+        <button class="tab-button" type="button" data-view="estatisticas">Estatísticas</button>
+        <button class="tab-button" type="button" data-view="configuracoes">Configurações</button>
+      </nav>
+
+      <section class="auth-panel" aria-label="Autenticação e sincronização">
+        <div class="auth-summary">
+          <span id="cloudStatus" class="status-pill local">Modo local</span>
+          <strong id="authUserEmail">Sem usuário logado</strong>
+          <span id="authMessage">Modo local ativo. Seus dados continuam salvos neste navegador.</span>
+        </div>
+
+        <form id="authForm" class="auth-form">
+          <label>
+            <span>E-mail</span>
+            <input id="authEmail" type="email" autocomplete="email" placeholder="seu@email.com" />
+          </label>
+          <label>
+            <span>Senha</span>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres" />
+          </label>
+          <div class="auth-actions">
+            <button id="signInBtn" class="secondary-button" type="button">Entrar</button>
+            <button id="signUpBtn" class="secondary-button" type="button">Criar conta</button>
+            <button id="signOutBtn" class="danger-button hidden" type="button">Sair</button>
+          </div>
+        </form>
+      </section>
+
+      <main>
+        <section id="view-dashboard" class="view">
+          <section class="daily-phrase" aria-live="polite">
+            <span>Frase do dia</span>
+            <strong id="dailyPhrase">Minha meta é respeitar meu plano.</strong>
+          </section>
+
+          <section id="psychologicalNotice" class="hidden"></section>
+
+          <section class="section-header">
+            <div>
+              <p class="eyebrow">Fase atual</p>
+              <h2 id="dashboardPhaseTitle">Fase 1</h2>
+            </div>
+            <button id="checkAdvanceBtn" class="primary-button" type="button">Verificar se posso avançar</button>
+          </section>
+
+          <section id="dashboardCards" class="metric-grid"></section>
+          <section id="advanceResult" class="result-panel hidden" aria-live="polite"></section>
+
+          <section class="split-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Regras da fase</p>
+                <h3>O foco é execução, não recuperação</h3>
+              </div>
+              <ul id="currentPhaseRules" class="rule-list"></ul>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Critérios</p>
+                <h3>Avanço por consistência</h3>
+              </div>
+              <ul id="currentPhaseCriteria" class="rule-list"></ul>
+            </article>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Mapa de fases</p>
+              <h3>Progresso operacional</h3>
+            </div>
+            <div id="phaseMap" class="phase-map"></div>
+          </section>
+        </section>
+
+        <section id="view-registro" class="view hidden">
+          <section class="section-header">
+            <div>
+              <p class="eyebrow">Registro diário</p>
+              <h2 id="formTitle">Registrar pregão</h2>
+            </div>
+            <button id="cancelEditBtn" class="secondary-button hidden" type="button">Cancelar edição</button>
+          </section>
+
+          <section id="recordFeedback" class="hidden"></section>
+
+          <form id="recordForm" class="form-grid panel">
+            <label>
+              <span>Data</span>
+              <input id="recordDate" type="date" required />
+            </label>
+
+            <label>
+              <span>Fase atual</span>
+              <select id="recordPhase" required></select>
+            </label>
+
+            <label>
+              <span>Ativo operado</span>
+              <select id="recordAsset" required>
+                <option value="Simulador">Simulador</option>
+                <option value="WIN">WIN</option>
+                <option value="WDO">WDO</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Quantidade de contratos</span>
+              <input id="recordContracts" type="number" min="1" step="1" required />
+            </label>
+
+            <label>
+              <span>Resultado financeiro do dia</span>
+              <input id="recordFinancial" type="number" step="0.01" inputmode="decimal" required />
+            </label>
+
+            <label>
+              <span>Resultado em pontos</span>
+              <input id="recordPoints" type="number" step="0.01" inputmode="decimal" required />
+            </label>
+
+            <label>
+              <span>Resultado</span>
+              <select id="recordOutcome" required>
+                <option value="gain">Gain</option>
+                <option value="loss">Loss</option>
+                <option value="zero">Zero a zero</option>
+              </select>
+            </label>
+
+            <fieldset>
+              <legend>Respeitou o stop?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="respectedStop" value="sim" checked /><span>Sim</span></label>
+                <label><input type="radio" name="respectedStop" value="nao" /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Aumentou contrato para recuperar?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="increasedContract" value="sim" /><span>Sim</span></label>
+                <label><input type="radio" name="increasedContract" value="nao" checked /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Tentou recuperar loss?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="triedRecovery" value="sim" /><span>Sim</span></label>
+                <label><input type="radio" name="triedRecovery" value="nao" checked /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Fez preço médio?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="didAverage" value="sim" /><span>Sim</span></label>
+                <label><input type="radio" name="didAverage" value="nao" checked /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Operou mais de uma vez?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="tradedMore" value="sim" /><span>Sim</span></label>
+                <label><input type="radio" name="tradedMore" value="nao" checked /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Mexeu no stop contra o plano?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="movedStop" value="sim" /><span>Sim</span></label>
+                <label><input type="radio" name="movedStop" value="nao" checked /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Seguiu o plano do dia?</legend>
+              <div class="choice-group">
+                <label><input type="radio" name="followedPlan" value="sim" checked /><span>Sim</span></label>
+                <label><input type="radio" name="followedPlan" value="nao" /><span>Não</span></label>
+              </div>
+            </fieldset>
+
+            <label class="range-field">
+              <span>Nota emocional: <strong id="emotionOutput">5</strong></span>
+              <input id="recordEmotion" type="range" min="0" max="10" step="1" value="5" />
+            </label>
+
+            <label class="full-span">
+              <span>Observação do dia</span>
+              <textarea id="recordNotes" rows="4" placeholder="Registre o comportamento, não uma justificativa para operar de novo." required></textarea>
+            </label>
+
+            <div class="form-actions full-span">
+              <button class="primary-button" type="submit">Salvar registro</button>
+              <button id="resetFormBtn" class="secondary-button" type="button">Limpar formulário</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="view-historico" class="view hidden">
+          <section class="section-header">
+            <div>
+              <p class="eyebrow">Histórico</p>
+              <h2>Dias registrados</h2>
+            </div>
+          </section>
+
+          <section class="filters panel">
+            <label>
+              <span>Fase</span>
+              <select id="filterPhase"></select>
+            </label>
+            <label>
+              <span>Disciplina</span>
+              <select id="filterDiscipline">
+                <option value="todos">Todas</option>
+                <option value="disciplinado">Dia disciplinado</option>
+                <option value="leve">Quebra leve</option>
+                <option value="grave">Quebra grave</option>
+              </select>
+            </label>
+            <label>
+              <span>Ativo</span>
+              <select id="filterAsset">
+                <option value="todos">Todos</option>
+                <option value="Simulador">Simulador</option>
+                <option value="WIN">WIN</option>
+                <option value="WDO">WDO</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="table-panel panel">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Fase</th>
+                    <th>Ativo</th>
+                    <th>Contratos</th>
+                    <th>Resultado R$</th>
+                    <th>Pontos</th>
+                    <th>Gain/Loss</th>
+                    <th>Disciplina</th>
+                    <th>Nota emocional</th>
+                    <th>Quebra grave</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+              </table>
+            </div>
+            <p id="emptyHistory" class="empty-state hidden">Nenhum registro encontrado para os filtros atuais.</p>
+          </section>
+        </section>
+
+        <section id="view-estatisticas" class="view hidden">
+          <section class="section-header">
+            <div>
+              <p class="eyebrow">Estatísticas</p>
+              <h2>Indicadores de disciplina</h2>
+            </div>
+          </section>
+
+          <section id="statsCards" class="metric-grid"></section>
+
+          <section class="split-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Gatilho comportamental</p>
+                <h3 id="worstTriggerTitle">Sem gatilho registrado</h3>
+              </div>
+              <p id="worstTriggerText" class="muted-text">Registre pregões para identificar padrões.</p>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Leitura atual</p>
+                <h3>Disciplina antes de resultado</h3>
+              </div>
+              <p id="statsReading" class="muted-text"></p>
+            </article>
+          </section>
+        </section>
+
+        <section id="view-configuracoes" class="view hidden">
+          <section class="section-header">
+            <div>
+              <p class="eyebrow">Configurações</p>
+              <h2>Parâmetros pessoais</h2>
+            </div>
+          </section>
+
+          <form id="settingsForm" class="panel form-grid">
+            <label>
+              <span>Banca inicial planejada</span>
+              <input id="settingBankroll" type="number" min="0" step="0.01" inputmode="decimal" />
+            </label>
+
+            <label>
+              <span>Ativo preferido</span>
+              <select id="settingPreferredAsset">
+                <option value="Simulador">Simulador</option>
+                <option value="WIN">WIN</option>
+                <option value="WDO">WDO</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Valor máximo de perda diária</span>
+              <input id="settingMaxLoss" type="number" min="0" step="0.01" inputmode="decimal" />
+            </label>
+
+            <label>
+              <span>Quantidade máxima de operações por dia</span>
+              <input id="settingMaxTrades" type="number" min="1" step="1" />
+            </label>
+
+            <label>
+              <span>Meta mínima de disciplina geral</span>
+              <input id="settingMinDiscipline" type="number" min="0" max="100" step="1" />
+            </label>
+
+            <div class="warning-box full-span">
+              <strong>Cuidado:</strong> flexibilizar regra para se sentir pronto antes da hora pode prejudicar sua evolução.
+            </div>
+
+            <div id="phaseCriteriaEditor" class="criteria-editor full-span"></div>
+
+            <div class="form-actions full-span">
+              <button class="primary-button" type="submit">Salvar configurações</button>
+              <button id="resetCriteriaBtn" class="secondary-button" type="button">Restaurar critérios padrão</button>
+            </div>
+          </form>
+
+          <section class="panel data-tools">
+            <div class="panel-heading">
+              <p class="eyebrow">Sincronização e backup</p>
+              <h3>Dados locais e nuvem</h3>
+            </div>
+            <div class="tool-actions">
+              <button id="migrateLocalBtn" class="primary-button" type="button">Migrar histórico local para nuvem</button>
+              <button id="exportBtn" class="secondary-button" type="button">Exportar JSON</button>
+              <label class="file-button">
+                Importar JSON
+                <input id="importInput" type="file" accept="application/json,.json" />
+              </label>
+              <button id="clearDataBtn" class="danger-button" type="button">Limpar todos os dados</button>
+            </div>
+            <p id="syncBackupMessage" class="muted-text">Sem usuário logado. Modo local ativo via localStorage.</p>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <div id="modalBackdrop" class="modal-backdrop hidden" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <h2 id="modalTitle">Confirmação</h2>
+        <div id="modalBody" class="modal-body"></div>
+        <label id="modalRequiredWrap" class="modal-required hidden">
+          <span id="modalRequiredLabel">Digite para confirmar</span>
+          <input id="modalRequiredInput" type="text" autocomplete="off" />
+        </label>
+        <div class="modal-actions">
+          <button id="modalCancelBtn" class="secondary-button" type="button">Cancelar</button>
+          <button id="modalConfirmBtn" class="primary-button" type="button">Confirmar</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast hidden" aria-live="polite"></div>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

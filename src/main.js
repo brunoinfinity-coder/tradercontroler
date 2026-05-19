@@ -277,7 +277,7 @@ function saveState({ includeRecords = !isCloudMode() } = {}) {
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToPersist));
   const storageStatus = document.getElementById("storageStatus");
-  if (storageStatus) storageStatus.textContent = isCloudMode() ? "Sincronizado na nuvem" : "Salvo localmente";
+  if (storageStatus) storageStatus.textContent = isCloudMode() ? "Sincronizado na nuvem" : "Modo local";
   renderAuth();
 }
 
@@ -295,6 +295,7 @@ function bindNavigation() {
   document.querySelectorAll(".tab-button").forEach((button) => {
     button.addEventListener("click", () => switchView(button.dataset.view));
   });
+  document.getElementById("accountShortcutBtn")?.addEventListener("click", () => switchView("conta"));
 }
 
 function bindAuth() {
@@ -462,6 +463,8 @@ function renderAuth() {
   const signOutBtn = document.getElementById("signOutBtn");
   const syncBackupMessage = document.getElementById("syncBackupMessage");
   const storageStatus = document.getElementById("storageStatus");
+  const topAccountEmail = document.getElementById("topAccountEmail");
+  const dashboardSyncStatus = document.getElementById("dashboardSyncStatus");
   if (!status) return;
 
   status.textContent = cloudMode ? "Sincronizado na nuvem" : "Modo local";
@@ -482,7 +485,16 @@ function renderAuth() {
     button.disabled = authState.loading;
   });
 
-  if (storageStatus) storageStatus.textContent = cloudMode ? "Sincronizado na nuvem" : "Dados locais";
+  if (storageStatus) storageStatus.textContent = cloudMode ? "Sincronizado na nuvem" : "Modo local";
+  if (topAccountEmail) {
+    topAccountEmail.textContent = cloudMode ? authState.user.email : "";
+    topAccountEmail.classList.toggle("hidden", !cloudMode);
+  }
+  if (dashboardSyncStatus) {
+    dashboardSyncStatus.textContent = cloudMode ? "Sincronizado na nuvem" : "Modo local";
+    dashboardSyncStatus.classList.toggle("cloud", cloudMode);
+    dashboardSyncStatus.classList.toggle("local", !cloudMode);
+  }
   if (syncBackupMessage) {
     syncBackupMessage.textContent = cloudMode
       ? "Usuário logado. Você pode migrar histórico local para a nuvem, exportar ou importar JSON."
@@ -618,31 +630,130 @@ function renderDashboard() {
   const phase = getCurrentPhase();
   const summary = getPhaseSummary(phase.id);
   const evaluation = evaluateAdvance(phase.id);
+  const performance = getPerformanceStats(state.records);
+  const efficiency = getEfficiencyStatus(summary.rate);
 
   document.getElementById("dailyPhrase").textContent = getDailyPhrase();
   document.getElementById("dashboardPhaseTitle").textContent = `${phase.title} — ${phase.name}`;
+  document.getElementById("dashboardPhaseStatus").textContent = evaluation.eligible
+    ? "Apto para avançar com estabilidade emocional"
+    : "Ainda não avançar";
+  document.getElementById("dashboardTradeCount").textContent = `${summary.total} pregões registrados`;
   renderPsychologicalNotice();
 
   const dashboardCards = [
-    metricCard("Fase atual", `${phase.title}`, phase.name, "info"),
-    metricCard("Dias operados na fase", summary.total, "Pregões registrados nesta fase"),
-    metricCard("Dias respeitando regra", summary.disciplined, "Execução sem quebra de plano", "good"),
-    metricCard("Dias quebrando regra", summary.breaks, "Quebras leves e graves", summary.breaks > 0 ? "warn" : ""),
-    metricCard("Taxa de disciplina", `${formatPercent(summary.rate)}`, "A disciplina pesa mais que o resultado", summary.rate >= getCriteria(phase.id).minRate ? "good" : "warn"),
-    metricCard("Status", evaluation.eligible ? "Apto para avançar" : "Ainda não avançar", evaluation.eligible ? "Critérios objetivos cumpridos" : "Consistência ainda insuficiente", evaluation.eligible ? "good" : "warn"),
-    metricCard("Contrato permitido", phase.contracts, "Não aumentar após loss"),
-    metricCard("Ativo permitido", phase.asset, "Sem trocar de ativo por impulso"),
-    metricCard("Perda máxima diária", getPhaseDailyLoss(phase), "Tomou stop? Dia encerrado", "danger"),
-    metricCard("Operações por dia", getPhaseMaxTrades(phase), "Limite máximo da fase", "info"),
+    metricCard("Resultado líquido", formatCurrency(performance.net), "Soma dos resultados registrados", performance.net >= 0 ? "good" : "danger"),
+    metricCard("Valor perdido até o momento", formatCurrency(performance.totalLost), "Total perdido em dias de loss", performance.totalLost < 0 ? "danger" : ""),
+    metricCard("Valor ganho até o momento", formatCurrency(performance.totalWon), "Total ganho em dias de gain", performance.totalWon > 0 ? "good" : ""),
+    metricCard("Taxa de acerto", formatPercent(performance.winRate), `${performance.gains} gains · ${performance.losses} losses`, performance.winRate >= 50 ? "info" : "warn"),
+    metricCard("Taxa de disciplina", formatPercent(summary.rate), `${summary.disciplined} disciplinados · ${summary.light} leves · ${summary.severe} graves`, summary.rate >= getCriteria(phase.id).minRate ? "good" : "warn"),
+    metricCard("Eficiência operacional", formatPercent(summary.rate), `${efficiency.label} · foco em execução`, efficiency.variant),
   ];
 
   document.getElementById("dashboardCards").innerHTML = dashboardCards.join("");
+  document.getElementById("dashboardCharts").innerHTML = renderDashboardCharts(state.records);
+  document.getElementById("phaseQuickFacts").innerHTML = renderPhaseQuickFacts(phase);
+  document.getElementById("phaseProgress").innerHTML = renderPhaseProgress(phase.id, summary);
+  document.getElementById("advanceReasons").innerHTML = renderAdvanceReasons(evaluation);
   document.getElementById("currentPhaseRules").innerHTML = phase.rules.map((rule) => `<li>${escapeHTML(rule)}</li>`).join("");
   document.getElementById("currentPhaseCriteria").innerHTML = getCriteriaList(phase.id)
     .map((item) => `<li>${escapeHTML(item)}</li>`)
     .join("");
 
   renderPhaseMap();
+}
+
+function renderDashboardCharts(records) {
+  const performance = getPerformanceStats(records);
+  const summary = getSummary(records);
+  const emotionSeries = getEmotionSeries(records);
+  return `
+    <article class="panel chart-panel wide">
+      <div class="panel-heading inline-heading">
+        <div>
+          <p class="eyebrow">Performance</p>
+          <h3>Evolução do resultado acumulado</h3>
+        </div>
+        <span class="badge">${formatCurrency(performance.net)}</span>
+      </div>
+      ${renderLineChart(getCumulativeSeries(records), "Resultado acumulado")}
+    </article>
+
+    <article class="panel chart-panel">
+      <div class="panel-heading">
+        <p class="eyebrow">Resultado</p>
+        <h3>Gains x Losses</h3>
+      </div>
+      ${renderDonutChart([
+        { label: "Gain", value: performance.gains, className: "good" },
+        { label: "Loss", value: performance.losses, className: "danger" },
+        { label: "Zero", value: performance.zeros, className: "info" },
+      ])}
+    </article>
+
+    <article class="panel chart-panel">
+      <div class="panel-heading">
+        <p class="eyebrow">Disciplina</p>
+        <h3>Qualidade de execução</h3>
+      </div>
+      ${renderSegmentedBar([
+        { label: "Disciplinados", value: summary.disciplined, className: "good" },
+        { label: "Leves", value: summary.light, className: "warn" },
+        { label: "Graves", value: summary.severe, className: "danger" },
+      ])}
+    </article>
+
+    <article class="panel chart-panel">
+      <div class="panel-heading">
+        <p class="eyebrow">Emocional</p>
+        <h3>Nota emocional média</h3>
+      </div>
+      <div class="emotion-card">
+        <strong>${emotionSeries.average.toFixed(1)}</strong>
+        <span>média de ${emotionSeries.count} pregões</span>
+      </div>
+      ${renderLineChart(emotionSeries.series, "Nota emocional")}
+    </article>
+  `;
+}
+
+function renderPhaseQuickFacts(phase) {
+  return [
+    ["Ativo permitido", phase.asset],
+    ["Contrato permitido", phase.contracts],
+    ["Operações por dia", getPhaseMaxTrades(phase)],
+    ["Perda máxima diária", getPhaseDailyLoss(phase)],
+  ]
+    .map(([label, value]) => `
+      <div class="fact-item">
+        <span>${escapeHTML(String(label))}</span>
+        <strong>${escapeHTML(String(value))}</strong>
+      </div>
+    `)
+    .join("");
+}
+
+function renderPhaseProgress(phaseId, summary) {
+  const criteria = getCriteria(phaseId);
+  return [
+    progressRow("Pregões registrados", summary.total, criteria.minDays, `${summary.total} / ${criteria.minDays}`),
+    progressRow("Dias respeitando regra", summary.disciplined, criteria.minDisciplinedDays, `${summary.disciplined} / ${criteria.minDisciplinedDays}`),
+    progressRow("Taxa de disciplina", summary.rate, criteria.minRate, `${formatPercent(summary.rate)} / mínimo ${criteria.minRate}%`),
+  ].join("");
+}
+
+function renderAdvanceReasons(evaluation) {
+  if (evaluation.eligible) {
+    return `<div class="advance-note good">Você está apto para avançar, mas avance apenas se estiver emocionalmente estável.</div>`;
+  }
+
+  const reasons = evaluation.reasons.slice(0, 4);
+  return `
+    <div class="advance-note warn">
+      <strong>Ainda não é hora de avançar</strong>
+      <ul>${reasons.map((reason) => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>
+    </div>
+  `;
 }
 
 function renderPhaseMap() {
@@ -1059,6 +1170,15 @@ function renderHistory() {
     .filter((record) => disciplineFilter === "todos" || record.classification === disciplineFilter)
     .filter((record) => assetFilter === "todos" || record.asset === assetFilter)
     .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+  const filteredSummary = getSummary(records);
+  const filteredPerformance = getPerformanceStats(records);
+
+  document.getElementById("historySummary").innerHTML = [
+    metricCard("Registros filtrados", records.length, "Base atual da tabela"),
+    metricCard("Resultado líquido do filtro", formatCurrency(filteredPerformance.net), "Soma dos resultados filtrados", filteredPerformance.net >= 0 ? "good" : "danger"),
+    metricCard("Taxa de acerto do filtro", formatPercent(filteredPerformance.winRate), `${filteredPerformance.gains} gains · ${filteredPerformance.losses} losses`, "info"),
+    metricCard("Taxa de disciplina do filtro", formatPercent(filteredSummary.rate), `${filteredSummary.disciplined} disciplinados`, filteredSummary.rate >= 75 ? "good" : "warn"),
+  ].join("");
 
   empty.classList.toggle("hidden", records.length > 0);
   tbody.innerHTML = records.map((record) => {
@@ -1069,9 +1189,9 @@ function renderHistory() {
         <td>${phase.title}</td>
         <td>${escapeHTML(record.asset)}</td>
         <td>${record.contracts}</td>
-        <td>${formatCurrency(record.financialResult)}</td>
+        <td class="${getResultClass(record.financialResult)}">${formatCurrency(record.financialResult)}</td>
         <td>${formatNumber(record.pointsResult)}</td>
-        <td>${formatOutcome(record.outcome)}</td>
+        <td>${outcomeChip(record.outcome)}</td>
         <td><span class="discipline-pill ${record.classification}">${formatClassification(record.classification)}</span></td>
         <td>${record.emotionalScore}/10</td>
         <td>${record.severeBreak ? "Sim" : "Não"}</td>
@@ -1089,19 +1209,61 @@ function renderHistory() {
 function renderStats() {
   const all = getSummary(state.records);
   const current = getPhaseSummary(state.currentPhaseId);
-  const averageEmotion = all.total ? state.records.reduce((sum, record) => sum + Number(record.emotionalScore || 0), 0) / all.total : 0;
+  const performance = getPerformanceStats(state.records);
+  const emotion = getEmotionStats(state.records);
   const worstTrigger = getWorstTrigger();
 
   document.getElementById("statsCards").innerHTML = [
-    metricCard("Total de pregões registrados", all.total, "Todos os registros salvos"),
-    metricCard("Total de dias disciplinados", all.disciplined, "Dias sem quebra de execução", "good"),
-    metricCard("Total de quebras leves", all.light, "Falhas sem recuperação clara", all.light ? "warn" : ""),
-    metricCard("Total de quebras graves", all.severe, "Recuperação, média, stop ou excesso", all.severe ? "danger" : ""),
-    metricCard("Taxa de disciplina geral", formatPercent(all.rate), `Meta pessoal: ${state.settings.metaMinimaDisciplina}%`, all.rate >= state.settings.metaMinimaDisciplina ? "good" : "warn"),
+    metricCard("Resultado líquido", formatCurrency(performance.net), "Resultado acumulado", performance.net >= 0 ? "good" : "danger"),
+    metricCard("Média por dia", formatCurrency(performance.averageDay), "Resultado médio por pregão", performance.averageDay >= 0 ? "info" : "warn"),
+    metricCard("Melhor dia", formatCurrency(performance.bestDay), "Maior resultado registrado", performance.bestDay > 0 ? "good" : ""),
+    metricCard("Pior dia", formatCurrency(performance.worstDay), "Maior perda registrada", performance.worstDay < 0 ? "danger" : ""),
+    metricCard("Taxa geral de disciplina", formatPercent(all.rate), `Meta pessoal: ${state.settings.metaMinimaDisciplina}%`, all.rate >= state.settings.metaMinimaDisciplina ? "good" : "warn"),
     metricCard("Taxa da fase atual", formatPercent(current.rate), getCurrentPhase().name, current.rate >= getCriteria(state.currentPhaseId).minRate ? "good" : "warn"),
-    metricCard("Média da nota emocional", all.total ? averageEmotion.toFixed(1) : "0.0", "Escala de 0 a 10", averageEmotion >= 7 ? "good" : averageEmotion >= 5 ? "info" : "warn"),
+    metricCard("Média emocional", emotion.average.toFixed(1), "Escala de 0 a 10", emotion.average >= 7 ? "good" : emotion.average >= 5 ? "info" : "warn"),
     metricCard("Pior gatilho", worstTrigger.short, worstTrigger.count ? `${worstTrigger.count} ocorrência(s)` : "Sem ocorrências graves", worstTrigger.count ? "danger" : "good"),
   ].join("");
+
+  document.getElementById("statsDetails").innerHTML = `
+    <article class="panel stats-section">
+      <div class="panel-heading">
+        <p class="eyebrow">Performance</p>
+        <h3>Resultado e sequência</h3>
+      </div>
+      <div class="stats-list">
+        ${statsRow("Total ganho", formatCurrency(performance.totalWon))}
+        ${statsRow("Total perdido", formatCurrency(performance.totalLost))}
+        ${statsRow("Maior sequência de gains", `${performance.bestGainStreak} dia(s)`)}
+        ${statsRow("Maior sequência de losses", `${performance.worstLossStreak} dia(s)`)}
+      </div>
+    </article>
+
+    <article class="panel stats-section">
+      <div class="panel-heading">
+        <p class="eyebrow">Disciplina</p>
+        <h3>Falhas de execução</h3>
+      </div>
+      <div class="stats-list">
+        ${statsRow("Dias disciplinados", all.disciplined)}
+        ${statsRow("Quebras leves", all.light)}
+        ${statsRow("Quebras graves", all.severe)}
+        ${statsRow("Principal gatilho", worstTrigger.count ? worstTrigger.label : "Nenhum gatilho grave registrado")}
+      </div>
+    </article>
+
+    <article class="panel stats-section">
+      <div class="panel-heading">
+        <p class="eyebrow">Emocional</p>
+        <h3>Nota e quebra de regra</h3>
+      </div>
+      <div class="stats-list">
+        ${statsRow("Melhor nota", emotion.best)}
+        ${statsRow("Pior nota", emotion.worst)}
+        ${statsRow("Quebras em dias de nota baixa", `${emotion.lowEmotionBreakRate}%`)}
+        ${statsRow("Insight", emotion.insight)}
+      </div>
+    </article>
+  `;
 
   document.getElementById("worstTriggerTitle").textContent = worstTrigger.count
     ? `Seu maior gatilho atual é ${worstTrigger.label}.`
@@ -1520,6 +1682,120 @@ function showToast(message) {
   showToast.timeout = setTimeout(() => toast.classList.add("hidden"), 3200);
 }
 
+function progressRow(label, value, target, valueLabel) {
+  const ratio = target > 0 ? clampNumber((Number(value) / Number(target)) * 100, 0, 100) : 0;
+  return `
+    <div class="progress-row">
+      <div>
+        <span>${escapeHTML(label)}</span>
+        <strong>${escapeHTML(valueLabel)}</strong>
+      </div>
+      <div class="progress-track" aria-hidden="true">
+        <span style="width: ${ratio}%"></span>
+      </div>
+    </div>
+  `;
+}
+
+function renderLineChart(series, label) {
+  if (!series.length) {
+    return `<div class="chart-empty">Sem registros suficientes para ${escapeHTML(label.toLowerCase())}.</div>`;
+  }
+
+  const width = 420;
+  const height = 150;
+  const padding = 14;
+  const values = series.map((item) => Number(item.value) || 0);
+  const min = Math.min(...values, 0);
+  const max = Math.max(...values, 0);
+  const range = max - min || 1;
+  const points = series
+    .map((item, index) => {
+      const x = padding + (index / Math.max(series.length - 1, 1)) * (width - padding * 2);
+      const y = height - padding - ((Number(item.value) - min) / range) * (height - padding * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const last = series[series.length - 1];
+
+  return `
+    <div class="line-chart">
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHTML(label)}">
+        <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" />
+        <polyline points="${points}" />
+      </svg>
+      <div class="chart-caption">
+        <span>${escapeHTML(formatDate(last.date || todayISO()))}</span>
+        <strong>${escapeHTML(String(last.display ?? formatNumber(last.value)))}</strong>
+      </div>
+    </div>
+  `;
+}
+
+function renderDonutChart(items) {
+  const total = items.reduce((sum, item) => sum + Number(item.value || 0), 0);
+  if (!total) return `<div class="chart-empty">Sem resultados registrados.</div>`;
+  const primary = items.find((item) => item.value > 0) || items[0];
+  return `
+    <div class="donut-layout">
+      <div class="donut-ring ${primary.className}" style="--value: ${(primary.value / total) * 100}">
+        <strong>${formatPercent((primary.value / total) * 100)}</strong>
+        <span>${escapeHTML(primary.label)}</span>
+      </div>
+      <div class="chart-legend">
+        ${items.map((item) => legendItem(item.label, item.value, item.className)).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderSegmentedBar(items) {
+  const total = items.reduce((sum, item) => sum + Number(item.value || 0), 0);
+  if (!total) return `<div class="chart-empty">Sem registros de disciplina.</div>`;
+  return `
+    <div class="segmented-bar">
+      <div class="segments">
+        ${items
+          .map((item) => `<span class="${item.className}" style="width: ${(item.value / total) * 100}%"></span>`)
+          .join("")}
+      </div>
+      <div class="chart-legend">
+        ${items.map((item) => legendItem(item.label, item.value, item.className)).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function legendItem(label, value, className) {
+  return `
+    <div class="legend-item">
+      <span class="legend-dot ${className}"></span>
+      <span>${escapeHTML(label)}</span>
+      <strong>${value}</strong>
+    </div>
+  `;
+}
+
+function statsRow(label, value) {
+  return `
+    <div class="stats-row">
+      <span>${escapeHTML(String(label))}</span>
+      <strong>${escapeHTML(String(value))}</strong>
+    </div>
+  `;
+}
+
+function outcomeChip(outcome) {
+  return `<span class="outcome-pill ${escapeHTML(outcome)}">${formatOutcome(outcome)}</span>`;
+}
+
+function getResultClass(value) {
+  const number = Number(value || 0);
+  if (number > 0) return "result-positive";
+  if (number < 0) return "result-negative";
+  return "result-zero";
+}
+
 function metricCard(label, value, note = "", variant = "") {
   const valueClass = String(value).length > 24 ? "metric-value long-value" : "metric-value";
   return `
@@ -1563,6 +1839,117 @@ function getSummary(records) {
   const breaks = light + severe;
   const rate = total ? (disciplined / total) * 100 : 0;
   return { total, disciplined, light, severe, breaks, rate };
+}
+
+function getPerformanceStats(records) {
+  const sorted = sortRecordsAsc(records);
+  const total = sorted.length;
+  const gains = sorted.filter((record) => Number(record.financialResult) > 0).length;
+  const losses = sorted.filter((record) => Number(record.financialResult) < 0).length;
+  const zeros = sorted.filter((record) => Number(record.financialResult) === 0).length;
+  const totalWon = sorted
+    .filter((record) => Number(record.financialResult) > 0)
+    .reduce((sum, record) => sum + Number(record.financialResult || 0), 0);
+  const totalLost = sorted
+    .filter((record) => Number(record.financialResult) < 0)
+    .reduce((sum, record) => sum + Number(record.financialResult || 0), 0);
+  const net = totalWon + totalLost;
+  const operatedDays = gains + losses + zeros;
+  const winRate = operatedDays ? (gains / operatedDays) * 100 : 0;
+  const averageDay = total ? net / total : 0;
+  const bestDay = sorted.reduce((best, record) => Math.max(best, Number(record.financialResult || 0)), 0);
+  const worstDay = sorted.reduce((worst, record) => Math.min(worst, Number(record.financialResult || 0)), 0);
+
+  return {
+    total,
+    gains,
+    losses,
+    zeros,
+    totalWon,
+    totalLost,
+    net,
+    winRate,
+    averageDay,
+    bestDay,
+    worstDay,
+    bestGainStreak: getLongestStreak(sorted, (record) => Number(record.financialResult) > 0),
+    worstLossStreak: getLongestStreak(sorted, (record) => Number(record.financialResult) < 0),
+  };
+}
+
+function getEfficiencyStatus(rate) {
+  if (rate < 60) return { label: "Ruim", variant: "danger" };
+  if (rate < 75) return { label: "Em evolução", variant: "warn" };
+  if (rate < 90) return { label: "Boa", variant: "good" };
+  return { label: "Excelente", variant: "good" };
+}
+
+function getCumulativeSeries(records) {
+  let running = 0;
+  return sortRecordsAsc(records).map((record) => {
+    running += Number(record.financialResult || 0);
+    return {
+      date: record.date,
+      value: running,
+      display: formatCurrency(running),
+    };
+  });
+}
+
+function getEmotionSeries(records) {
+  const series = sortRecordsAsc(records).map((record) => ({
+    date: record.date,
+    value: Number(record.emotionalScore || 0),
+    display: `${record.emotionalScore}/10`,
+  }));
+  const average = series.length ? series.reduce((sum, item) => sum + item.value, 0) / series.length : 0;
+  return { series, average, count: series.length };
+}
+
+function getEmotionStats(records) {
+  if (!records.length) {
+    return {
+      average: 0,
+      best: "-",
+      worst: "-",
+      lowEmotionBreakRate: 0,
+      insight: "Registre pregões para avaliar a relação entre emoção e quebra de regra.",
+    };
+  }
+
+  const scores = records.map((record) => Number(record.emotionalScore || 0));
+  const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  const lowEmotionRecords = records.filter((record) => Number(record.emotionalScore || 0) <= 4);
+  const lowEmotionBreaks = lowEmotionRecords.filter((record) => record.classification !== "disciplinado").length;
+  const lowEmotionBreakRate = lowEmotionRecords.length ? Math.round((lowEmotionBreaks / lowEmotionRecords.length) * 100) : 0;
+
+  return {
+    average,
+    best: Math.max(...scores),
+    worst: Math.min(...scores),
+    lowEmotionBreakRate,
+    insight: lowEmotionBreakRate >= 50
+      ? "Seus piores dias emocionais coincidem com maior chance de quebra de regra."
+      : "Até agora, a nota emocional baixa não domina suas quebras de regra.",
+  };
+}
+
+function getLongestStreak(records, predicate) {
+  let current = 0;
+  let best = 0;
+  records.forEach((record) => {
+    if (predicate(record)) {
+      current += 1;
+      best = Math.max(best, current);
+    } else {
+      current = 0;
+    }
+  });
+  return best;
+}
+
+function sortRecordsAsc(records) {
+  return [...records].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
 }
 
 function getPhaseDailyLoss(phase) {

@@ -16,6 +16,8 @@
         <div class="topbar-status">
           <span id="headerPhase" class="status-pill">Fase 1</span>
           <span id="storageStatus" class="storage-status">Dados locais</span>
+          <span id="topAccountEmail" class="storage-status hidden"></span>
+          <button id="accountShortcutBtn" class="top-account-button" type="button">Conta</button>
         </div>
       </header>
 
@@ -25,51 +27,55 @@
         <button class="tab-button" type="button" data-view="historico">Histórico</button>
         <button class="tab-button" type="button" data-view="estatisticas">Estatísticas</button>
         <button class="tab-button" type="button" data-view="configuracoes">Configurações</button>
+        <button class="tab-button" type="button" data-view="conta">Login / Conta</button>
       </nav>
-
-      <section class="auth-panel" aria-label="Autenticação e sincronização">
-        <div class="auth-summary">
-          <span id="cloudStatus" class="status-pill local">Modo local</span>
-          <strong id="authUserEmail">Sem usuário logado</strong>
-          <span id="authMessage">Modo local ativo. Seus dados continuam salvos neste navegador.</span>
-        </div>
-
-        <form id="authForm" class="auth-form">
-          <label>
-            <span>E-mail</span>
-            <input id="authEmail" type="email" autocomplete="email" placeholder="seu@email.com" />
-          </label>
-          <label>
-            <span>Senha</span>
-            <input id="authPassword" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres" />
-          </label>
-          <div class="auth-actions">
-            <button id="signInBtn" class="secondary-button" type="button">Entrar</button>
-            <button id="signUpBtn" class="secondary-button" type="button">Criar conta</button>
-            <button id="signOutBtn" class="danger-button hidden" type="button">Sair</button>
-          </div>
-        </form>
-      </section>
 
       <main>
         <section id="view-dashboard" class="view">
-          <section class="daily-phrase" aria-live="polite">
+          <section class="dashboard-hero">
+            <div class="hero-main">
+              <p class="eyebrow">Visão executiva</p>
+              <h2 id="dashboardPhaseTitle">Fase 1</h2>
+              <p id="dashboardPhaseStatus" class="hero-subtitle">Ainda não avançar</p>
+              <div class="hero-chips">
+                <span id="dashboardSyncStatus" class="status-pill local">Modo local</span>
+                <span id="dashboardTradeCount" class="badge">0 pregões</span>
+              </div>
+            </div>
+            <div class="hero-side">
+          <section class="daily-phrase compact" aria-live="polite">
             <span>Frase do dia</span>
             <strong id="dailyPhrase">Minha meta é respeitar meu plano.</strong>
+          </section>
+              <button id="checkAdvanceBtn" class="primary-button" type="button">Verificar se posso avançar</button>
+            </div>
           </section>
 
           <section id="psychologicalNotice" class="hidden"></section>
 
-          <section class="section-header">
-            <div>
-              <p class="eyebrow">Fase atual</p>
-              <h2 id="dashboardPhaseTitle">Fase 1</h2>
-            </div>
-            <button id="checkAdvanceBtn" class="primary-button" type="button">Verificar se posso avançar</button>
-          </section>
-
-          <section id="dashboardCards" class="metric-grid"></section>
+          <section id="dashboardCards" class="metric-grid executive-grid"></section>
           <section id="advanceResult" class="result-panel hidden" aria-live="polite"></section>
+
+          <section id="dashboardCharts" class="dashboard-charts"></section>
+
+          <section class="split-grid phase-overview">
+            <article class="panel phase-summary-panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Fase atual</p>
+                <h3>Parâmetros operacionais</h3>
+              </div>
+              <div id="phaseQuickFacts" class="fact-grid"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Progresso</p>
+                <h3>Critérios para avançar</h3>
+              </div>
+              <div id="phaseProgress" class="progress-stack"></div>
+              <div id="advanceReasons" class="advance-reasons"></div>
+            </article>
+          </section>
 
           <section class="split-grid">
             <article class="panel">
@@ -77,7 +83,7 @@
                 <p class="eyebrow">Regras da fase</p>
                 <h3>O foco é execução, não recuperação</h3>
               </div>
-              <ul id="currentPhaseRules" class="rule-list"></ul>
+              <ul id="currentPhaseRules" class="rule-list compact-list"></ul>
             </article>
 
             <article class="panel">
@@ -85,7 +91,7 @@
                 <p class="eyebrow">Critérios</p>
                 <h3>Avanço por consistência</h3>
               </div>
-              <ul id="currentPhaseCriteria" class="rule-list"></ul>
+              <ul id="currentPhaseCriteria" class="rule-list compact-list"></ul>
             </article>
           </section>
 
@@ -259,6 +265,8 @@
             </label>
           </section>
 
+          <section id="historySummary" class="metric-grid compact-summary"></section>
+
           <section class="table-panel panel">
             <div class="table-wrap">
               <table>
@@ -294,6 +302,8 @@
 
           <section id="statsCards" class="metric-grid"></section>
 
+          <section id="statsDetails" class="stats-detail-grid"></section>
+
           <section class="split-grid">
             <article class="panel">
               <div class="panel-heading">
@@ -309,6 +319,57 @@
                 <h3>Disciplina antes de resultado</h3>
               </div>
               <p id="statsReading" class="muted-text"></p>
+            </article>
+          </section>
+        </section>
+
+        <section id="view-conta" class="view hidden">
+          <section class="section-header">
+            <div>
+              <p class="eyebrow">Login / Conta</p>
+              <h2>Sincronização e acesso</h2>
+            </div>
+          </section>
+
+          <section class="auth-panel account-panel" aria-label="Autenticação e sincronização">
+            <div class="auth-summary">
+              <span id="cloudStatus" class="status-pill local">Modo local</span>
+              <strong id="authUserEmail">Sem usuário logado</strong>
+              <span id="authMessage">Modo local ativo. Seus dados continuam salvos neste navegador.</span>
+            </div>
+
+            <form id="authForm" class="auth-form account-form">
+              <label>
+                <span>E-mail</span>
+                <input id="authEmail" type="email" autocomplete="email" placeholder="seu@email.com" />
+              </label>
+              <label>
+                <span>Senha</span>
+                <input id="authPassword" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres" />
+              </label>
+              <div class="auth-actions">
+                <button id="signInBtn" class="primary-button" type="button">Entrar</button>
+                <button id="signUpBtn" class="secondary-button" type="button">Criar conta</button>
+                <button id="signOutBtn" class="danger-button hidden" type="button">Sair da conta</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="split-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Nuvem</p>
+                <h3>Sincronização entre dispositivos</h3>
+              </div>
+              <p class="muted-text">Quando você está logado, seus registros são salvos na nuvem e sincronizados entre dispositivos.</p>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <p class="eyebrow">Modo local</p>
+                <h3>Backup no navegador</h3>
+              </div>
+              <p class="muted-text">No modo local, os dados ficam salvos apenas neste navegador.</p>
             </article>
           </section>
         </section>
